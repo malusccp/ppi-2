@@ -37,6 +37,7 @@
  * ============================================================
  */
 
+import { UnprocessableEntityError } from "../errors/HttpError.ts";
 import { patientsService } from "../services/patients.service.ts";
 import type { Request, Response } from "express";
 
@@ -61,5 +62,25 @@ export const patientsController = {
  
 
    },
-//   uploadPhoto(req, res) { ... },
+  uploadPhoto(req: Request, res: Response) { 
+      
+    if (!req.file) {
+        throw new UnprocessableEntityError("Nenhum arquivo enviado.");
+    }
+
+    const id = req.params.id;
+    const filename = req.file.filename;
+
+    if (typeof id !== "string") {
+    res.status(400).json({ error: "Id do paciente e obrigatorio." });
+    return;
+    }
+    
+
+    const patient = patientsService.setPhoto(id, filename);
+    res.status(200).json(patient);
+
+
+
+   },
 };

@@ -3,3 +3,4 @@ database/*.db
 database/*.db-journal
 .DS_Store
 .vscode/
+.claude/worktrees/

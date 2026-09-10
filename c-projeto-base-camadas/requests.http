@@ -73,13 +73,69 @@ Content-Type: application/json
   "nationalId": "123"
 }
 
-### 12. TODO 12/13: upload de foto (precisa de um arquivo .jpg local)
-# POST {{host}}/api/patients/1/photo
-# Content-Type: multipart/form-data; boundary=----WebKitFormBoundary
-#
-# ------WebKitFormBoundary
-# Content-Disposition: form-data; name="photo"; filename="foto.jpg"
-# Content-Type: image/jpeg
-#
-# < ./caminho/para/foto.jpg
-# ------WebKitFormBoundary--
+###
+
+## 12. TODO 12/13: upload de foto (precisa de um arquivo .jpg local)
+
+POST {{host}}/api/patients/1/photo
+Content-Type: multipart/form-data; boundary=----WebKitFormBoundary
+
+------WebKitFormBoundary
+Content-Disposition: form-data; name="photo"; filename="raulseixas.jpg"
+Content-Type: image/jpeg
+
+< ./raulseixas.jpg
+------WebKitFormBoundary--
+
+###
+
+## 13. Teste 404 -- paciente inexistente
+
+POST {{host}}/api/patients/9999/photo
+Content-Type: multipart/form-data; boundary=----WebKitFormBoundary
+
+------WebKitFormBoundary
+Content-Disposition: form-data; name="photo"; filename="raulseixas.jpg"
+Content-Type: image/jpeg
+
+< ./raulseixas.jpg
+------WebKitFormBoundary--
+
+
+###
+
+## 14. Teste 422 -- sem arquivo
+
+POST {{host}}/api/patients/1/photo
+Content-Type: multipart/form-data; boundary=----WebKitFormBoundary
+
+------WebKitFormBoundary--
+
+
+###
+
+## 15. Teste 413 -- arquivo grande demais
+
+POST {{host}}/api/patients/1/photo
+Content-Type: multipart/form-data; boundary=----WebKitFormBoundary
+
+------WebKitFormBoundary
+Content-Disposition: form-data; name="photo"; filename="arquivo-grande.jpg"
+Content-Type: image/jpeg
+
+< ./arquivo-grande.jpg
+------WebKitFormBoundary--
+
+###
+
+## 16. Teste filtro mimetype -- txt disfarçado de jpg
+
+POST {{host}}/api/patients/1/photo
+Content-Type: multipart/form-data; boundary=----WebKitFormBoundary
+
+------WebKitFormBoundary
+Content-Disposition: form-data; name="photo"; filename="fake.jpg"
+Content-Type: text/plain
+
+< ./fake.jpg
+------WebKitFormBoundary--

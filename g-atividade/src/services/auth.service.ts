@@ -6,7 +6,7 @@
 import argon2 from "argon2";
 import jwt from "jsonwebtoken";
 import { ConflictError, UnauthorizedError } from "../errors/HttpError";
-import { usersRepository } from "../repositories";
+import { DuplicateKeyError, usersRepository } from "../repositories";
 import type { LoginInput, RegisterInput, Role } from "../validation/auth.schemas";
 
 /** O que o token comprova sobre quem chamou. Nada sensível: o payload do JWT é legível. */
@@ -17,6 +17,7 @@ export type AuthenticatedUser = {
 };
 
 const INVALID_CREDENTIALS = "Credenciais inválidas.";
+const DUPLICATE_EMAIL = "Já existe um usuário com este e-mail.";
 
 export function getJwtSecret(): string {
   const secret = process.env.JWT_SECRET;
@@ -37,16 +38,21 @@ function getDummyHash() {
 
 export async function register(input: RegisterInput) {
   if (await usersRepository.existsByEmail(input.email)) {
-    throw new ConflictError("Já existe um usuário com este e-mail.");
+    throw new ConflictError(DUPLICATE_EMAIL);
   }
 
   const passwordHash = await argon2.hash(input.password);
-  return usersRepository.create({
-    name: input.name,
-    email: input.email,
-    role: input.role,
-    passwordHash,
-  });
+  try {
+    return await usersRepository.create({
+      name: input.name,
+      email: input.email,
+      role: input.role,
+      passwordHash,
+    });
+  } catch (error) {
+    if (error instanceof DuplicateKeyError) throw new ConflictError(DUPLICATE_EMAIL);
+    throw error;
+  }
 }
 
 export async function login(input: LoginInput) {

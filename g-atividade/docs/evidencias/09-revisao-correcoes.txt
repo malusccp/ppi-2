@@ -1,0 +1,6 @@
+register simultaneo: 409,201,409
+scheme minusculo /me: 200
+id gigante: 404
+paciente simultaneo: 409,201,409
+== boot sem JWT_SECRET
+    throw new Error("JWT_SECRET não definido no .env (copie de .env.example).");

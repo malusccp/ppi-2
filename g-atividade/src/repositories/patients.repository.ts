@@ -1,4 +1,4 @@
-import { isValidId, prisma } from "./prisma";
+import { isValidId, prisma, translateUnique } from "./prisma";
 
 export type Patient = {
   id: number;
@@ -55,7 +55,7 @@ export class PrismaPatientsRepository implements PatientsRepository {
   }
 
   async create(input: NewPatient) {
-    const record = await prisma.patient.create({ data: { ...input, active: 1 } });
+    const record = await translateUnique(prisma.patient.create({ data: { ...input, active: 1 } }));
     return toPatient(record);
   }
 

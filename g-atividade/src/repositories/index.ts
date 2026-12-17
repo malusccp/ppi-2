@@ -3,6 +3,7 @@
 import { PrismaEncountersRepository, type EncountersRepository } from "./encounters.repository";
 import { PrismaMedicationsRepository, type MedicationsRepository } from "./medications.repository";
 import { PrismaPatientsRepository, type PatientsRepository } from "./patients.repository";
+export { DuplicateKeyError } from "./prisma";
 import { PrismaUsersRepository, type UsersRepository } from "./users.repository";
 
 export const patientsRepository: PatientsRepository = new PrismaPatientsRepository();

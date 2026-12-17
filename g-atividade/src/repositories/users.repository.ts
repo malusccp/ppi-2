@@ -1,5 +1,5 @@
 import type { Role } from "../validation/auth.schemas";
-import { isValidId, prisma } from "./prisma";
+import { isValidId, prisma, translateUnique } from "./prisma";
 
 export type User = {
   id: number;
@@ -37,6 +37,6 @@ export class PrismaUsersRepository implements UsersRepository {
   }
 
   async create(input: NewUser) {
-    return (await prisma.user.create({ data: input, select: PUBLIC })) as User;
+    return (await translateUnique(prisma.user.create({ data: input, select: PUBLIC }))) as User;
   }
 }

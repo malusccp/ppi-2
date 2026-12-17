@@ -4,8 +4,10 @@
  * aqui ficam só as regras (404, CNS único).
  */
 import { ConflictError, NotFoundError } from "../errors/HttpError";
-import { patientsRepository } from "../repositories";
+import { DuplicateKeyError, patientsRepository } from "../repositories";
 import type { CreatePatientInput } from "../validation/patients.schemas";
+
+const DUPLICATE_CNS = "Já existe um paciente com este CNS.";
 
 export async function listPatients() {
   return patientsRepository.findAll();
@@ -20,11 +22,17 @@ export async function getPatientById(id: number) {
 }
 
 export async function createPatient(input: CreatePatientInput) {
-  // Invariante N1: CNS único. O UNIQUE do banco continua como última linha de defesa.
+  // Invariante N1: CNS único. A checagem prévia dá a resposta rápida; o UNIQUE
+  // do banco cobre duas requisições simultâneas que passem juntas por ela.
   if (await patientsRepository.existsByNationalId(input.nationalId)) {
-    throw new ConflictError("Já existe um paciente com este CNS.");
+    throw new ConflictError(DUPLICATE_CNS);
   }
-  return patientsRepository.create(input);
+  try {
+    return await patientsRepository.create(input);
+  } catch (error) {
+    if (error instanceof DuplicateKeyError) throw new ConflictError(DUPLICATE_CNS);
+    throw error;
+  }
 }
 
 export async function setPatientPhoto(id: number, photoUrl: string) {

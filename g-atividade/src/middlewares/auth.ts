@@ -36,8 +36,8 @@ function isAuthenticatedUser(payload: unknown): payload is AuthenticatedUser {
 }
 
 export function requireAuth(request: Request, _response: Response, next: NextFunction) {
-  const [scheme, token] = request.headers.authorization?.split(" ") ?? [];
-  if (scheme !== "Bearer" || !token) {
+  const [scheme, token] = request.headers.authorization?.trim().split(/\s+/) ?? [];
+  if (scheme?.toLowerCase() !== "bearer" || !token) {
     throw new UnauthorizedError("Envie o token no header Authorization: Bearer <token>.");
   }
 

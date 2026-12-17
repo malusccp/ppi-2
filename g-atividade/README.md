@@ -216,16 +216,43 @@ e-mails estão cadastrados.
 
 ## Autoavaliação
 
-> [A PREENCHER PELA DUPLA: meia página, na voz de vocês. O PDF pede
-> reflexão própria, então isto não foi escrito pelo agente.]
+**(a) A decisão mais difícil e por quê**
 
-**(a) A decisão mais difícil e por quê:**
-[A PREENCHER]
+Foi decidir onde colocar a regra "prescrever só no atendimento que
+registrou". A primeira ideia era resolver tudo no middleware, já que o
+resto da matriz é por papel e o `requireRole` resolve com uma linha por
+rota. Só que essa regra não depende de quem a pessoa é, e sim de um dado
+do banco: quem registrou aquele atendimento. O middleware só enxerga o
+crachá. Para decidir ele teria que consultar o banco, e aí a regra de
+negócio vazaria para a borda HTTP. Por isso a regra ficou no
+`medications.service.ts`. Primeiro ele busca o atendimento (404 se não
+existir) e só depois compara o autor (403). O papel continua barrado na
+rota, mas o service confere de novo, para a regra valer em qualquer
+porta que chame esse service. Para isso funcionar, o atendimento
+precisou passar a guardar o autor (`professional_id`), com uma
+migration nova.
 
-**(b) Um achado de IA que recusamos e o motivo:**
-[A PREENCHER: os candidatos estão na tabela de triagem do `IA.md`,
-por exemplo o register aberto (#1) ou o seed (#9).]
+**(b) Um achado de IA que recusamos e o motivo**
 
-**(c) O que faríamos diferente começando de novo:**
-[A PREENCHER]
+A revisão adversarial apontou que o `/register` é público e aceita
+`role: "admin"` no corpo, ou seja, qualquer pessoa vira admin ou
+profissional sem credencial nenhuma. O achado é verdadeiro, e em
+produção seria grave. Recusamos porque o contrato da atividade (README,
+frontend e testes de ataque) usa justamente o register aberto para
+criar os papéis. Fechá-lo mudaria o contrato de auth, e o AGENTS.md
+exige aprovação antes de mexer nisso. Deixamos o risco escrito no
+README em vez de esconder. Também recusamos o achado de que
+atendimentos antigos não aceitam prescrição: isso não é bug, é
+exatamente o que a matriz pede.
 
+**(c) O que faríamos diferente começando de novo**
+
+Faríamos uma revisão adversarial no fim de cada trilha, e não uma só no
+final cobrindo tudo. Dois problemas que apareceram na revisão (id
+gigante dando 500 e corrida no cadastro dando 500 em vez de 409)
+nasceram na troca para o Prisma e teriam sido pegos ainda na ORM.
+Também rodaríamos os testes de ataque logo que o login respondesse: eles
+continuaram em SKIP mesmo com o login pronto, e só depois descobrimos
+que o `skip` era decidido antes de o login ser testado. E conferiríamos
+o `DATABASE_URL` logo no começo da ORM, porque o Prisma resolve o
+caminho a partir da pasta `prisma/`, e isso custou uma volta.

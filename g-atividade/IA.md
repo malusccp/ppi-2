@@ -258,3 +258,10 @@ paciente simultaneo: 409,201,409
 GATE VERDE ✔ — pronto para PR (cole ESTA saída como evidência)
   ```
 - **O que EU decidi:** [A PREENCHER: revejam cada veredito da tabela. A recusa justificada exigida pela atividade é de vocês.]
+
+## Tarefa: rascunho da autoavaliação do README · Rota: agente
+- **Ferramenta/modelo:** Claude Code · Claude Opus 5.5
+- **Tarefa:** "preenche a autoavaliação pra mim", baseada no que aconteceu de fato nas trilhas (decisões, triagem da revisão, erros registrados acima).
+- **Evidência de pronto:** texto em `README.md`, seção "Autoavaliação". Os fatos citados estão nas tarefas e na tabela de triagem deste arquivo.
+- **O que EU decidi:** [A PREENCHER: a dupla revisou o rascunho e ajustou o quê?]
+

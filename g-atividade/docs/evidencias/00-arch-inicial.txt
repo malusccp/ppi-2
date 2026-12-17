@@ -1,0 +1,10 @@
+
+> mini-prontuario-t3@3.0.0 arch
+> depcruise src --config .dependency-cruiser.cjs
+
+
+  [31merror[39m services-nao-conhecem-a-web: [1msrc/services/medications.service.ts[22m → [1mnode_modules/express/index.js[22m
+  [31merror[39m controllers-nao-tocam-o-banco: [1msrc/controllers/encounters.controller.ts[22m → [1msrc/database.ts[22m
+[31m
+x 2 dependency violations (2 errors, 0 warnings). 28 modules, 57 dependencies cruised.
+[39m

@@ -1,4 +1,4 @@
-import { db } from "../database";
+import { isValidId, prisma } from "./prisma";
 
 export type Encounter = {
   id: number;
@@ -21,47 +21,29 @@ export interface EncountersRepository {
   create(input: NewEncounter): Promise<Encounter>;
 }
 
-type EncounterRow = {
-  id: number;
-  patient_id: number;
-  started_at: string;
-  chief_complaint: string;
-  notes: string | null;
-};
+const SELECT = {
+  id: true,
+  patientId: true,
+  startedAt: true,
+  chiefComplaint: true,
+  notes: true,
+} as const;
 
-function toEncounter(row: EncounterRow): Encounter {
-  return {
-    id: row.id,
-    patientId: row.patient_id,
-    startedAt: row.started_at,
-    chiefComplaint: row.chief_complaint,
-    notes: row.notes,
-  };
-}
-
-const SELECT = "SELECT id, patient_id, started_at, chief_complaint, notes FROM encounters";
-
-export class SqliteEncountersRepository implements EncountersRepository {
+export class PrismaEncountersRepository implements EncountersRepository {
   async findByPatient(patientId: number) {
-    const rows = db
-      .prepare(`${SELECT} WHERE patient_id = ? ORDER BY started_at DESC`)
-      .all(patientId) as EncounterRow[];
-    return rows.map(toEncounter);
+    return prisma.encounter.findMany({
+      where: { patientId },
+      orderBy: { startedAt: "desc" },
+      select: SELECT,
+    });
   }
 
   async findById(id: number) {
-    const row = db.prepare(`${SELECT} WHERE id = ?`).get(id) as EncounterRow | undefined;
-    return row ? toEncounter(row) : null;
+    if (!isValidId(id)) return null;
+    return prisma.encounter.findUnique({ where: { id }, select: SELECT });
   }
 
   async create(input: NewEncounter) {
-    const result = db
-      .prepare(
-        `INSERT INTO encounters (patient_id, started_at, chief_complaint, notes)
-         VALUES (?, ?, ?, ?)`,
-      )
-      .run(input.patientId, input.startedAt, input.chiefComplaint, input.notes);
-
-    return (await this.findById(Number(result.lastInsertRowid)))!;
+    return prisma.encounter.create({ data: input, select: SELECT });
   }
 }

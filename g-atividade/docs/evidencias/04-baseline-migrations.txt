@@ -1,0 +1,9 @@
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": SQLite database "prontuario.db" at "file:../database/prontuario.db"
+Migration 0_init marked as applied.
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": SQLite database "prontuario.db" at "file:../database/prontuario.db"
+1 migration found in prisma/migrations
+Database schema is up to date!

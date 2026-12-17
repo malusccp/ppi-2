@@ -1,4 +1,4 @@
-import { db } from "../database";
+import { isValidId, prisma } from "./prisma";
 
 export type Patient = {
   id: number;
@@ -23,55 +23,43 @@ export interface PatientsRepository {
   updatePhoto(id: number, photoUrl: string): Promise<void>;
 }
 
-type PatientRow = {
+type PatientRecord = {
   id: number;
   name: string;
-  birth_date: string;
-  national_id: string;
-  photo_url: string | null;
+  birthDate: string;
+  nationalId: string;
+  photoUrl: string | null;
   active: number;
 };
 
-function toPatient(row: PatientRow): Patient {
-  return {
-    id: row.id,
-    name: row.name,
-    birthDate: row.birth_date,
-    nationalId: row.national_id,
-    photoUrl: row.photo_url,
-    active: row.active === 1,
-  };
+// active continua 0/1 no SQLite: a conversão para boolean é deste adapter.
+function toPatient(record: PatientRecord): Patient {
+  return { ...record, active: record.active === 1 };
 }
 
-const SELECT = "SELECT id, name, birth_date, national_id, photo_url, active FROM patients";
-
-export class SqlitePatientsRepository implements PatientsRepository {
+export class PrismaPatientsRepository implements PatientsRepository {
   async findAll() {
-    const rows = db.prepare(`${SELECT} ORDER BY name`).all() as PatientRow[];
-    return rows.map(toPatient);
+    const records = await prisma.patient.findMany({ orderBy: { name: "asc" } });
+    return records.map(toPatient);
   }
 
   async findById(id: number) {
-    const row = db.prepare(`${SELECT} WHERE id = ?`).get(id) as PatientRow | undefined;
-    return row ? toPatient(row) : null;
+    if (!isValidId(id)) return null;
+    const record = await prisma.patient.findUnique({ where: { id } });
+    return record ? toPatient(record) : null;
   }
 
   async existsByNationalId(nationalId: string) {
-    return db.prepare("SELECT 1 FROM patients WHERE national_id = ?").get(nationalId) !== undefined;
+    const record = await prisma.patient.findUnique({ where: { nationalId }, select: { id: true } });
+    return record !== null;
   }
 
   async create(input: NewPatient) {
-    const result = db
-      .prepare(
-        `INSERT INTO patients (name, birth_date, national_id, active)
-         VALUES (?, ?, ?, 1)`,
-      )
-      .run(input.name, input.birthDate, input.nationalId);
-
-    return (await this.findById(Number(result.lastInsertRowid)))!;
+    const record = await prisma.patient.create({ data: { ...input, active: 1 } });
+    return toPatient(record);
   }
 
   async updatePhoto(id: number, photoUrl: string) {
-    db.prepare("UPDATE patients SET photo_url = ? WHERE id = ?").run(photoUrl, id);
+    await prisma.patient.update({ where: { id }, data: { photoUrl } });
   }
 }

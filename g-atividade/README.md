@@ -18,9 +18,13 @@ prescrições (MedicationRequest). O Tópico 3 o transforma três vezes:
 
 ```bash
 npm install
-npm run db:reset     # cria database/prontuario.db com dados de teste
+cp .env.example .env # e troque o JWT_SECRET (o comando para gerar está no arquivo)
+npm run db:reset     # aplica as migrations do Prisma e roda o seed
 npm run dev          # http://localhost:3000
 ```
+
+Sem `JWT_SECRET` no `.env` o servidor se recusa a subir. Para entrar na
+interface, crie um usuário com o `A1` do `requests.http` (`POST /api/auth/register`).
 
 A interface completa está em `http://localhost:3000` (ela é **fora do
 escopo** de todas as tarefas — mas leia o código dela: é a revisão viva
@@ -31,7 +35,7 @@ do Tópico 1). Os testes manuais de API estão em `requests.http`.
 | Comando | O que faz |
 |---|---|
 | `npm run dev` | Sobe o servidor com recarga automática |
-| `npm run db:reset` | Recria o banco com o seed |
+| `npm run db:reset` | `prisma migrate reset`: recria o banco pelas migrations e roda o seed |
 | `npm run check` | Tipos (`tsc --noEmit`) |
 | `npm run arch` | Regras de arquitetura (dependency-cruiser) |
 | `npm run test` | Testes de API (servidor real, porta efêmera) |
@@ -53,9 +57,12 @@ mini-prontuario-t3/
 ├── gate.sh                  ← o portão: tipos + arquitetura + testes + segredos
 ├── .dependency-cruiser.cjs  ← as regras de camada, executáveis
 ├── requests.http            ← testes manuais (inclui os ATAQUES da trilha AUTH)
-├── database/                ← schema.sql + seed.sql (vira histórico na trilha ORM)
-├── prisma/                  ← LEIA-ME da trilha ORM (o schema é tarefa sua)
+├── database/                ← schema.sql (histórico) + seed.sql (usado pelo seed do Prisma)
+├── prisma/                  ← schema.prisma + migrations/ (0_init é a baseline)
+├── scripts/seed.ts          ← seed chamado pelo `prisma migrate reset`
+├── IA.md                    ← registro de uso de IA (template da Seção 6)
 ├── docs/
+│   ├── evidencias/          ← saídas reais do gate/testes de cada marco
 │   ├── code_review.md       ← roteiro da revisão adversarial
 │   └── adr/0000-template.md ← modelo de ADR (nível 3 da atividade)
 ├── src/
@@ -63,9 +70,10 @@ mini-prontuario-t3/
 │   ├── routes/              ← só roteiam        ┐
 │   ├── controllers/         ← só traduzem HTTP  │ A Regra da
 │   ├── services/            ← decidem           │ Dependência
-│   ├── repositories/        ← (trilha ARQ)      ┘ aponta p/ dentro
-│   ├── errors/ · middlewares/ · validation/
-│   └── database.ts          ← better-sqlite3 (aposentado na trilha ORM)
+│   ├── repositories/        ← ports + adapters   ┘ aponta p/ dentro
+│   │   ├── index.ts         ← único ponto que escolhe a implementação
+│   │   └── prisma.ts        ← PrismaClient (o único "driver" do projeto)
+│   └── errors/ · middlewares/ · validation/
 ├── tests/
 │   ├── api.smoke.test.ts    ← a definição executável de "sem quebrar"
 │   └── auth.attacks.test.ts ← dormem até a trilha AUTH nascer
@@ -132,3 +140,92 @@ e para qualquer agente que trabalhe aqui (está no `AGENTS.md`).
 | `mergeParams` — `req.params.id` undefined | Router aninhado sem `{ mergeParams: true }` |
 | `arch` verde "do nada" | Alguém editou `.dependency-cruiser.cjs` — isso reprova a entrega (AGENTS.md § Do-not) |
 | 401 em tudo depois da trilha AUTH | Falta `JWT_SECRET` no `.env` (copie de `.env.example`) |
+
+---
+
+## O que foi feito, por nível
+
+Os commits seguem os marcos sugeridos: base importada → fim da ARQ → fim
+da ORM → AUTH-5 → matriz completa → correções da revisão. A saída do gate
+de cada marco está em `docs/evidencias/`, e o registro de IA, em `IA.md`.
+
+### Nível 1: refatorar sem quebrar (ARQ + ORM)
+- **ARQ-1..3:** `src/repositories/` tem uma interface (port) por entidade.
+  O SQL saiu dos services, que só decidem (404, CNS único) e falam com as
+  interfaces importadas de `repositories/index.ts`.
+- **ARQ-4:** `encounters.controller.ts` importava o banco para checar se o
+  paciente existia. A checagem voltou para o service.
+- **ARQ-5:** `medications.service.ts` importava `Request` do express.
+  Agora o service recebe `encounterId: number`.
+- **ARQ-6:** regra `so-repositories-importam-o-driver` no
+  `.dependency-cruiser.cjs` (a única mudança na régua; nenhuma regra foi
+  afrouxada).
+- **ORM-1..5:**
+  - `schema.prisma` via `db pull`, renomeado com `@map`/`@@map`;
+  - adapters Prisma no lugar dos SQLite, com as mesmas interfaces;
+  - baseline `0_init` marcada como aplicada;
+  - `db:reset` passou a ser `prisma migrate reset`.
+
+  O better-sqlite3 e o `src/database.ts` saíram do projeto. No fim da
+  ORM, `src/services`, `src/controllers` e `tests/` estavam sem nenhuma
+  linha de diff em relação ao fim da ARQ.
+
+### Nível 2: AUTH completa
+- **AUTH-1..5:**
+  - `UnauthorizedError`/`ForbiddenError`;
+  - tabela `users` pela migration `create_users`;
+  - register/login/me com argon2 e JWT (`HS256`, segredo só no `.env`);
+  - `requireAuth`, que traduz qualquer falha do `jwt.verify` em 401.
+- **AUTH-6/7/8 (não guiada):**
+  - `requireRole(...)` barra por papel (403) nas rotas;
+  - `encounters.professional_id` entrou pela migration `add_encounter_professional`;
+  - a regra "só prescreve quem registrou o atendimento" mora em
+    `medications.service.ts`, porque depende de um dado do banco que o
+    middleware não conhece. A ordem é 404 primeiro, depois 403.
+- **Resultado:** os 7 testes de `auth.attacks.test.ts` estão verdes, sem
+  nenhum SKIP. A seção AUTH do `requests.http` está ativa. A tela de login
+  acende sozinha e o crachá mostra o papel, sem nenhuma mudança em `public/`.
+- **Riscos conhecidos, aceitos de propósito:**
+  - O `register` é aberto e aceita qualquer papel, inclusive admin. É o
+    contrato da atividade, mas em produção só um admin poderia criar contas.
+  - O papel fica no token até ele expirar (15 min).
+
+### Nível 3: não feito
+Nenhum dos dois caminhos (refresh token ou adapter InMemory) foi
+implementado.
+
+## Pergunta de projeto do AUTH-4: por que o login não valida tamanho de senha com 400?
+
+Porque o login não é o lugar de ensinar a regra de senha a ninguém. Se
+`POST /login` respondesse **400 "a senha precisa ter 8+ caracteres"**,
+haveria duas respostas diferentes para "credencial errada", e cada
+diferença é informação de graça para quem está atacando:
+
+- ele descobre a política de senha sem gastar tentativa e corta do
+  dicionário tudo que é curto;
+- a resposta deixa de ser uniforme. O ATAQUE 5 testa justamente isso: a
+  falha de login não pode dizer qual campo errou;
+- não protege nada: uma senha curta nunca bate com um hash criado no
+  registro, que já exigiu 8+.
+
+A validação de tamanho fica no **registro**, onde ela protege alguma coisa
+(a qualidade da senha nova). No login, toda falha é o mesmo
+`401 "Credenciais inválidas."`, e o `argon2.verify` roda até quando o
+e-mail não existe, para o tempo de resposta também não entregar quais
+e-mails estão cadastrados.
+
+## Autoavaliação
+
+> [A PREENCHER PELA DUPLA: meia página, na voz de vocês. O PDF pede
+> reflexão própria, então isto não foi escrito pelo agente.]
+
+**(a) A decisão mais difícil e por quê:**
+[A PREENCHER]
+
+**(b) Um achado de IA que recusamos e o motivo:**
+[A PREENCHER: os candidatos estão na tabela de triagem do `IA.md`,
+por exemplo o register aberto (#1) ou o seed (#9).]
+
+**(c) O que faríamos diferente começando de novo:**
+[A PREENCHER]
+

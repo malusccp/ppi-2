@@ -3,20 +3,19 @@
  * TRILHA AUTH — o guarda na porta
  * ------------------------------------------------------------
  * Na Arquitetura Hexagonal, este arquivo é um ADAPTER DE ENTRADA:
- * o guarda fica na PORTA (middleware), nunca dentro da cozinha
- * (service). O service recebe "quem é o usuário" já resolvido.
+ * traduz o header HTTP em "quem é o usuário" (requireAuth) e barra
+ * por PAPEL (requireRole). Regra que depende do dado (ex.: "só quem
+ * registrou o atendimento prescreve") não cabe aqui: mora no service.
  * ============================================================
  */
 import type { NextFunction, Request, Response } from "express";
+import jwt from "jsonwebtoken";
+import { ForbiddenError, UnauthorizedError } from "../errors/HttpError";
+import { getJwtSecret, type AuthenticatedUser } from "../services/auth.service";
+import { ROLES, type Role } from "../validation/auth.schemas";
 
-/** O que o token comprova sobre quem chamou. */
-export type AuthenticatedUser = {
-  id: number;
-  name: string;
-  role: "admin" | "profissional" | "recepcao";
-};
+export type { AuthenticatedUser };
 
-// Anexamos o usuário autenticado ao Request para os controllers lerem.
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
@@ -26,27 +25,48 @@ declare global {
   }
 }
 
-/* ------------------------------------------------------------
-   TODO AUTH-5 — requireAuth (autenticação: QUEM é você?)
-   ------------------------------------------------------------
-   Implemente o middleware `requireAuth`:
-   1. Leia o header `Authorization`. Formato esperado:
-      "Bearer <token>". Sem header ou formato errado ->
-      lance UnauthorizedError (401).
-   2. Verifique o token com jwt.verify(token, JWT_SECRET).
-      Token adulterado ou expirado -> UnauthorizedError (401).
-      (jwt.verify LANÇA nesses casos — capture e traduza.)
-   3. Coloque o payload em `request.user` e chame next().
+function isAuthenticatedUser(payload: unknown): payload is AuthenticatedUser {
+  if (typeof payload !== "object" || payload === null) return false;
+  const { id, name, role } = payload as Record<string, unknown>;
+  return (
+    typeof id === "number" &&
+    typeof name === "string" &&
+    ROLES.includes(role as Role)
+  );
+}
 
-   Segredo: process.env.JWT_SECRET — vem do .env (invariante OP-2:
-   segredo NUNCA hardcoded, NUNCA commitado).
-   ------------------------------------------------------------ */
+export function requireAuth(request: Request, _response: Response, next: NextFunction) {
+  const [scheme, token] = request.headers.authorization?.split(" ") ?? [];
+  if (scheme !== "Bearer" || !token) {
+    throw new UnauthorizedError("Envie o token no header Authorization: Bearer <token>.");
+  }
 
-/* ------------------------------------------------------------
-   TODO AUTH-6 — (parte NÃO guiada da atividade)
-   ------------------------------------------------------------
-   A Apresentação de Condução para aqui de propósito.
-   Você tem a matriz de permissões e os testes de ataque que
-   precisam passar (requests.http, seção AUTH). Descubra o que
-   falta construir aqui — e onde aplicá-lo.
-   ------------------------------------------------------------ */
+  const secret = getJwtSecret();
+  let payload: unknown;
+  try {
+    // jwt.verify LANÇA para assinatura inválida e token expirado; aqui isso vira 401, não 500.
+    payload = jwt.verify(token, secret, { algorithms: ["HS256"] });
+  } catch {
+    throw new UnauthorizedError("Token inválido ou expirado.");
+  }
+
+  if (!isAuthenticatedUser(payload)) {
+    throw new UnauthorizedError("Token inválido ou expirado.");
+  }
+
+  request.user = { id: payload.id, name: payload.name, role: payload.role };
+  next();
+}
+
+// AUTH-6: autorização por papel. Usar sempre depois de requireAuth.
+export function requireRole(...allowed: Role[]) {
+  return (request: Request, _response: Response, next: NextFunction) => {
+    if (!request.user) {
+      throw new UnauthorizedError();
+    }
+    if (!allowed.includes(request.user.role)) {
+      throw new ForbiddenError();
+    }
+    next();
+  };
+}

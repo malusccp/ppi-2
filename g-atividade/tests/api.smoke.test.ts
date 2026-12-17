@@ -19,10 +19,24 @@ import { startServer, jsonRequest, randomCns } from "./helpers";
 let base = "";
 let server: Server;
 let api: ReturnType<typeof jsonRequest>;
+// A partir da trilha AUTH as rotas exigem crachá: os testes de fumaça
+// entram como profissional (o papel que a matriz deixa fazer tudo daqui).
+let auth: { Authorization: string };
 
 before(async () => {
   ({ base, server } = await startServer());
-  api = jsonRequest(base);
+  const raw = jsonRequest(base);
+  const credentials = {
+    name: "Fumaça Profissional",
+    email: `fumaca.${Math.floor(Math.random() * 1e9)}@teste.local`,
+    password: "senha-forte-de-teste",
+    role: "profissional",
+  };
+  await raw("/api/auth/register", { method: "POST", body: JSON.stringify(credentials) });
+  const login = await raw("/api/auth/login", { method: "POST", body: JSON.stringify(credentials) });
+  const { token } = (await login.json()) as { token: string };
+  auth = { Authorization: `Bearer ${token}` };
+  api = (path, options = {}) => raw(path, { ...options, headers: { ...auth, ...(options.headers ?? {}) } });
 });
 
 after(() => server.close());
@@ -103,13 +117,20 @@ test("Medications: lista e criação aninhadas no encounter -> 200/201; encounte
   const list = await api("/api/encounters/1/medications");
   assert.equal(list.status, 200);
 
-  const created = await api("/api/encounters/1/medications", {
+  // Só quem registrou o atendimento prescreve nele: o teste cria o seu.
+  const encounter = await api("/api/patients/1/encounters", {
+    method: "POST",
+    body: JSON.stringify({ startedAt: "2026-09-01T11:00", chiefComplaint: "Atendimento para prescrever" }),
+  });
+  const { id: encounterId } = (await encounter.json()) as { id: number };
+
+  const created = await api(`/api/encounters/${encounterId}/medications`, {
     method: "POST",
     body: JSON.stringify({ medication: "Paracetamol 750mg", dosage: "1 comprimido de 8/8h por 2 dias" }),
   });
   assert.equal(created.status, 201);
   const med = (await created.json()) as { encounterId: number };
-  assert.equal(med.encounterId, 1);
+  assert.equal(med.encounterId, encounterId);
 
   const ghost = await api("/api/encounters/999999/medications");
   assert.equal(ghost.status, 404);
@@ -130,19 +151,19 @@ test("Upload: PNG pequeno -> 200 com photoUrl; sem arquivo -> 422", async () => 
   const form = new FormData();
   form.append("photo", new Blob([png], { type: "image/png" }), "pixel.png");
 
-  const ok = await fetch(`${base}/api/patients/2/photo`, { method: "POST", body: form });
+  const ok = await fetch(`${base}/api/patients/2/photo`, { method: "POST", headers: auth, body: form });
   assert.equal(ok.status, 200);
   const patient = (await ok.json()) as { photoUrl: string };
   assert.match(patient.photoUrl, /^\/uploads\/.+\.png$/);
   assert.ok(!patient.photoUrl.includes("pixel"), "nome do cliente não pode ser reaproveitado");
 
-  const empty = await fetch(`${base}/api/patients/2/photo`, { method: "POST", body: new FormData() });
+  const empty = await fetch(`${base}/api/patients/2/photo`, { method: "POST", headers: auth, body: new FormData() });
   assert.equal(empty.status, 422);
 });
 
 test("Upload: mimetype proibido -> 422 mesmo com extensão .jpg (filtro por conteúdo declarado)", async () => {
   const form = new FormData();
   form.append("photo", new Blob(["não sou uma imagem"], { type: "text/plain" }), "disfarce.jpg");
-  const res = await fetch(`${base}/api/patients/2/photo`, { method: "POST", body: form });
+  const res = await fetch(`${base}/api/patients/2/photo`, { method: "POST", headers: auth, body: form });
   assert.equal(res.status, 422);
 });

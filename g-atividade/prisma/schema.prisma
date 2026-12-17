@@ -45,3 +45,14 @@ model Medication {
   @@index([encounterId], map: "idx_medreq_encounter")
   @@map("medication_requests")
 }
+
+model User {
+  id           Int    @id @default(autoincrement())
+  name         String
+  email        String @unique
+  // Só o hash argon2 é gravado: senha em texto puro nunca chega aqui.
+  passwordHash String @map("password_hash")
+  role         String // admin | profissional | recepcao
+
+  @@map("users")
+}

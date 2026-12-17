@@ -3,7 +3,9 @@
 import { PrismaEncountersRepository, type EncountersRepository } from "./encounters.repository";
 import { PrismaMedicationsRepository, type MedicationsRepository } from "./medications.repository";
 import { PrismaPatientsRepository, type PatientsRepository } from "./patients.repository";
+import { PrismaUsersRepository, type UsersRepository } from "./users.repository";
 
 export const patientsRepository: PatientsRepository = new PrismaPatientsRepository();
 export const encountersRepository: EncountersRepository = new PrismaEncountersRepository();
 export const medicationsRepository: MedicationsRepository = new PrismaMedicationsRepository();
+export const usersRepository: UsersRepository = new PrismaUsersRepository();

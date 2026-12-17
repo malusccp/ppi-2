@@ -47,8 +47,17 @@ before(async () => {
 
 after(() => server.close());
 
+// Correção: o `skip` como opção é avaliado quando o teste é REGISTRADO,
+// antes de o before() rodar o probe — authPronta ainda é false e a suíte
+// ficava em SKIP para sempre. Decidir dentro do teste usa o valor real.
 function quandoAuthExistir(name: string, fn: () => Promise<void>) {
-  test(name, { skip: !authPronta ? "trilha AUTH ainda não implementada" : false }, fn);
+  test(name, async (t) => {
+    if (!authPronta) {
+      t.skip("trilha AUTH ainda não implementada");
+      return;
+    }
+    await fn();
+  });
 }
 
 async function login(credentials: { email: string; password: string }): Promise<string> {

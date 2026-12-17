@@ -1,17 +1,37 @@
 /**
- * ------------------------------------------------------------
- * TODO AUTH-4 — Schemas de registro e login
- * ------------------------------------------------------------
- * Crie e exporte:
- *   registerSchema: { name, email (z.email()), password (min 8),
- *                     role: z.enum(["admin","profissional","recepcao"]) }
- *   loginSchema:    { email, password }
+ * Schemas de registro e login (AUTH-4).
  *
- * Pergunta de projeto (responda no README): por que o schema de
- * REGISTRO valida o tamanho mínimo da senha, mas o de LOGIN não
- * deve rejeitar senha curta com 400? (Dica: o que um atacante
- * aprende com cada resposta diferente?)
- * ------------------------------------------------------------ */
+ * O registro exige senha com 8+ caracteres; o login NÃO valida
+ * tamanho. Se o login respondesse 400 para senha curta, o atacante
+ * ganharia uma resposta diferente de graça e aprenderia a regra de
+ * senha sem gastar tentativa. No login toda falha de credencial
+ * vira o mesmo 401 genérico (resposta completa no README).
+ */
 import { z } from "zod";
 
-// (escreva os schemas aqui)
+export const ROLES = ["admin", "profissional", "recepcao"] as const;
+export type Role = (typeof ROLES)[number];
+
+export const registerSchema = z.object({
+  name: z
+    .string({ error: "O campo 'name' é obrigatório." })
+    .trim()
+    .min(1, "O campo 'name' não pode ser vazio."),
+  email: z
+    .string({ error: "O campo 'email' é obrigatório." })
+    .trim()
+    .toLowerCase()
+    .pipe(z.email("Informe um e-mail válido.")),
+  password: z
+    .string({ error: "O campo 'password' é obrigatório." })
+    .min(8, "A senha precisa ter pelo menos 8 caracteres."),
+  role: z.enum(ROLES, { error: "Papel deve ser admin, profissional ou recepcao." }),
+});
+
+export const loginSchema = z.object({
+  email: z.string({ error: "O campo 'email' é obrigatório." }).trim().toLowerCase(),
+  password: z.string({ error: "O campo 'password' é obrigatório." }),
+});
+
+export type RegisterInput = z.infer<typeof registerSchema>;
+export type LoginInput = z.infer<typeof loginSchema>;

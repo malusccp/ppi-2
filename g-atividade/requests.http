@@ -3,6 +3,10 @@
 ### Os casos de FALHA ensinam tanto quanto os de sucesso — leia o esperado de cada um.
 
 @host = http://localhost:3000
+# Depois da trilha AUTH, rode A1 e A2 (lá embaixo) primeiro: o token do
+# login alimenta as variáveis abaixo e todos os pedidos do bloco 0.
+@token = {{login.response.body.token}}
+@tokenRecepcao = {{loginRecepcao.response.body.token}}
 
 ### ==========================================================
 ### BLOCO 0 — Estado de chegada (tudo isto JÁ funciona)
@@ -13,15 +17,19 @@ GET {{host}}/api/health
 
 ### 2. Listar pacientes  -> 200 + array em camelCase
 GET {{host}}/api/patients
+Authorization: Bearer {{token}}
 
 ### 3. Buscar paciente existente  -> 200
 GET {{host}}/api/patients/1
+Authorization: Bearer {{token}}
 
 ### 4. Paciente inexistente  -> 404 no contrato { error: { message, statusCode, details } }
 GET {{host}}/api/patients/9999
+Authorization: Bearer {{token}}
 
 ### 5. Criar paciente válido  -> 201
 POST {{host}}/api/patients
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -32,6 +40,7 @@ Content-Type: application/json
 
 ### 6. FALHA PROPOSITAL: dois campos inválidos -> 400 com details listando name E birthDate
 POST {{host}}/api/patients
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -42,6 +51,7 @@ Content-Type: application/json
 
 ### 7. FALHA PROPOSITAL: CNS repetido -> 201 na 1ª execução, 409 na 2ª (invariante N1)
 POST {{host}}/api/patients
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -52,9 +62,12 @@ Content-Type: application/json
 
 ### 8. Atendimentos do paciente 1  -> 200 (mais recente primeiro)
 GET {{host}}/api/patients/1/encounters
+Authorization: Bearer {{token}}
 
 ### 9. Registrar atendimento  -> 201
+# @name novoAtendimento
 POST {{host}}/api/patients/1/encounters
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -65,6 +78,7 @@ Content-Type: application/json
 
 ### 10. FALHA PROPOSITAL: atendimento em paciente fantasma -> 404
 POST {{host}}/api/patients/9999/encounters
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -74,9 +88,12 @@ Content-Type: application/json
 
 ### 11. Prescrições do atendimento 1  -> 200
 GET {{host}}/api/encounters/1/medications
+Authorization: Bearer {{token}}
 
-### 12. Prescrever no atendimento 1  -> 201
-POST {{host}}/api/encounters/1/medications
+### 12. Prescrever no atendimento criado no 9  -> 201
+###     (no atendimento 1 seria 403: só quem registrou prescreve)
+POST {{host}}/api/encounters/{{novoAtendimento.response.body.id}}/medications
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -87,6 +104,7 @@ Content-Type: application/json
 ### 13. Upload da foto do paciente 1 -> 200 com photoUrl
 ### Ajuste o caminho para uma imagem SUA (.jpg ou .png, < 2MB).
 POST {{host}}/api/patients/1/photo
+Authorization: Bearer {{token}}
 Content-Type: multipart/form-data; boundary=Fronteira
 
 --Fronteira
@@ -104,51 +122,72 @@ Content-Type: image/jpeg
 ### ==========================================================
 
 ### A1. Registrar profissional -> 201 (senha JAMAIS volta na resposta)
-# POST {{host}}/api/auth/register
-# Content-Type: application/json
-#
-# {
-#   "name": "Dra. Lívia Andrade",
-#   "email": "livia@clinica.local",
-#   "password": "correto-cavalo-bateria-grampo",
-#   "role": "profissional"
-# }
+POST {{host}}/api/auth/register
+Content-Type: application/json
 
-### A2. Login -> 200 com { token, user }. Copie o token para as próximas.
-# POST {{host}}/api/auth/login
-# Content-Type: application/json
-#
-# {
-#   "email": "livia@clinica.local",
-#   "password": "correto-cavalo-bateria-grampo"
-# }
+{
+  "name": "Dra. Lívia Andrade",
+  "email": "livia@clinica.local",
+  "password": "correto-cavalo-bateria-grampo",
+  "role": "profissional"
+}
+
+### A2. Login -> 200 com { token, user }. O token vira {{token}}.
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "livia@clinica.local",
+  "password": "correto-cavalo-bateria-grampo"
+}
 
 ### A3. ATAQUE — sem token: registrar atendimento -> 401
-# POST {{host}}/api/patients/1/encounters
-# Content-Type: application/json
-#
-# { "startedAt": "2026-09-14T10:00", "chiefComplaint": "Sem crachá" }
+POST {{host}}/api/patients/1/encounters
+Content-Type: application/json
+
+{ "startedAt": "2026-09-14T10:00", "chiefComplaint": "Sem crachá" }
 
 ### A4. ATAQUE — token ADULTERADO (troque 2 letras do meio) -> 401
-# POST {{host}}/api/patients/1/encounters
-# Authorization: Bearer COLE.O-TOKEN-ADULTERADO.AQUI
-# Content-Type: application/json
-#
-# { "startedAt": "2026-09-14T10:00", "chiefComplaint": "Crachá falsificado" }
+POST {{host}}/api/patients/1/encounters
+Authorization: Bearer COLE.O-TOKEN-ADULTERADO.AQUI
+Content-Type: application/json
+
+{ "startedAt": "2026-09-14T10:00", "chiefComplaint": "Crachá falsificado" }
+
+### A5a. Registrar e logar uma recepcionista (para o A5)
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Rafa Recepção",
+  "email": "rafa@clinica.local",
+  "password": "recepcao-senha-longa",
+  "role": "recepcao"
+}
+
+###
+# @name loginRecepcao
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "rafa@clinica.local", "password": "recepcao-senha-longa" }
 
 ### A5. ATAQUE — papel errado: recepcao tenta prescrever -> 403 (não 401!)
-# POST {{host}}/api/encounters/1/medications
-# Authorization: Bearer TOKEN-DA-RECEPCAO
-# Content-Type: application/json
-#
-# { "medication": "Não deveria", "dosage": "passar" }
+POST {{host}}/api/encounters/1/medications
+Authorization: Bearer {{tokenRecepcao}}
+Content-Type: application/json
+
+{ "medication": "Não deveria", "dosage": "passar" }
 
 ### A6. ATAQUE — login com senha errada -> 401 com mensagem que NÃO
 ###     revela se o e-mail existe (enumeração de usuários)
-# POST {{host}}/api/auth/login
-# Content-Type: application/json
-#
-# { "email": "livia@clinica.local", "password": "senha-errada" }
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "livia@clinica.local", "password": "senha-errada" }
 
 ### A7. Token EXPIRADO -> 401. Para testar: JWT_EXPIRES_IN=5s no .env,
 ###     faça login, espere 6 segundos, repita a A2 com o token velho.
+GET {{host}}/api/auth/me
+Authorization: Bearer {{token}}

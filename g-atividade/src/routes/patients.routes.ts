@@ -2,9 +2,8 @@
  * Rotas de Patient — a camada que só ROTEIA.
  * Método + caminho + esteira de middlewares + controller. Nada mais.
  *
- * TODO AUTH-7 — (parte NÃO guiada) a matriz de permissões diz
- * quem pode passar por cada porta. Aplique-a aqui quando o que
- * falta no middlewares/auth.ts existir.
+ * Matriz de permissões: os três papéis veem e criam pacientes e
+ * enviam foto — basta estar autenticado (recepção PRECISA criar).
  */
 import { Router } from "express";
 import * as patientsController from "../controllers/patients.controller";

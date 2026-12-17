@@ -1,0 +1,12 @@
+== register (A1)
+{"id":13,"name":"Dra. Teste","email":"exp.9142@teste.local","role":"profissional"} [201]
+== login senha curta (AUTH-4: 401, nao 400)
+{"error":{"message":"Credenciais inválidas.","statusCode":401,"details":null}} [401]
+== login email inexistente
+{"error":{"message":"Credenciais inválidas.","statusCode":401,"details":null}} [401]
+== /me com token
+{"id":13,"name":"Dra. Teste","email":"exp.9142@teste.local","role":"profissional"} [200]
+== payload do token (legivel, sem segredo)
+{"id":13,"name":"Dra. Teste","role":"profissional","iat":1797476087,"exp":1797476090}
+== mesmo token apos expirar (JWT_EXPIRES_IN=3s)
+{"error":{"message":"Token inválido ou expirado.","statusCode":401,"details":null}} [401]

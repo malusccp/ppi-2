@@ -6,14 +6,10 @@ export type Encounter = {
   startedAt: string;
   chiefComplaint: string;
   notes: string | null;
+  professionalId: number | null;
 };
 
-export type NewEncounter = {
-  patientId: number;
-  startedAt: string;
-  chiefComplaint: string;
-  notes: string | null;
-};
+export type NewEncounter = Omit<Encounter, "id">;
 
 export interface EncountersRepository {
   findByPatient(patientId: number): Promise<Encounter[]>;
@@ -27,6 +23,7 @@ const SELECT = {
   startedAt: true,
   chiefComplaint: true,
   notes: true,
+  professionalId: true,
 } as const;
 
 export class PrismaEncountersRepository implements EncountersRepository {

@@ -1,14 +1,12 @@
 /**
  * Service de Encounter.
- *
- * TODO AUTH-8 — (parte NÃO guiada) quando `professional_id`
- * existir em encounters, `createEncounter` passa a registrar
- * QUEM registrou — e nasce aqui a regra de domínio da matriz
- * de permissões que middleware nenhum resolve sozinho.
+ * AUTH-8: o atendimento guarda QUEM o registrou (professionalId).
+ * É esse dado que permite a regra de domínio da prescrição.
  */
 import { NotFoundError } from "../errors/HttpError";
 import { encountersRepository } from "../repositories";
 import { getPatientById } from "./patients.service";
+import type { AuthenticatedUser } from "./auth.service";
 import type { CreateEncounterInput } from "../validation/encounters.schemas";
 
 export async function listEncountersByPatient(patientId: number) {
@@ -24,12 +22,17 @@ export async function getEncounterById(id: number) {
   return encounter;
 }
 
-export async function createEncounter(patientId: number, input: CreateEncounterInput) {
+export async function createEncounter(
+  patientId: number,
+  input: CreateEncounterInput,
+  author: AuthenticatedUser,
+) {
   await getPatientById(patientId);
   return encountersRepository.create({
     patientId,
     startedAt: input.startedAt,
     chiefComplaint: input.chiefComplaint,
     notes: input.notes ?? null,
+    professionalId: author.id,
   });
 }

@@ -1,0 +1,143 @@
+
+> mini-prontuario-t3@3.0.0 gate
+> bash gate.sh
+
+
+──────────────────────────────────────────────
+▶ 1/4 Tipos (tsc --noEmit)
+──────────────────────────────────────────────
+✔ tipos ok
+
+──────────────────────────────────────────────
+▶ 2/4 Arquitetura (dependency-cruiser)
+──────────────────────────────────────────────
+
+✔ no dependency violations found (38 modules, 84 dependencies cruised)
+
+✔ regras de dependência respeitadas
+
+──────────────────────────────────────────────
+▶ 3/4 Testes de API (node:test, servidor real em porta efêmera)
+──────────────────────────────────────────────
+TAP version 13
+# Subtest: GET /api/health responde 200 ok
+ok 1 - GET /api/health responde 200 ok
+  ---
+  duration_ms: 374.4648
+  type: 'test'
+  ...
+# Subtest: GET /api/patients devolve lista em camelCase (formato do banco não vaza)
+ok 2 - GET /api/patients devolve lista em camelCase (formato do banco não vaza)
+  ---
+  duration_ms: 16.3667
+  type: 'test'
+  ...
+# Subtest: GET /api/patients/:id inexistente -> 404 no contrato de erro
+ok 3 - GET /api/patients/:id inexistente -> 404 no contrato de erro
+  ---
+  duration_ms: 13.1943
+  type: 'test'
+  ...
+# Subtest: POST /api/patients válido -> 201 com id gerado
+ok 4 - POST /api/patients válido -> 201 com id gerado
+  ---
+  duration_ms: 24.0734
+  type: 'test'
+  ...
+# Subtest: POST /api/patients inválido -> 400 com details por campo (Zod)
+ok 5 - POST /api/patients inválido -> 400 com details por campo (Zod)
+  ---
+  duration_ms: 12.188
+  type: 'test'
+  ...
+# Subtest: POST /api/patients com CNS duplicado -> 409 (invariante N1)
+ok 6 - POST /api/patients com CNS duplicado -> 409 (invariante N1)
+  ---
+  duration_ms: 22.8508
+  type: 'test'
+  ...
+# Subtest: Encounters: lista do seed e criação -> 200/201; paciente fantasma -> 404
+ok 7 - Encounters: lista do seed e criação -> 200/201; paciente fantasma -> 404
+  ---
+  duration_ms: 35.1525
+  type: 'test'
+  ...
+# Subtest: Medications: lista e criação aninhadas no encounter -> 200/201; encounter fantasma -> 404
+ok 8 - Medications: lista e criação aninhadas no encounter -> 200/201; encounter fantasma -> 404
+  ---
+  duration_ms: 54.6851
+  type: 'test'
+  ...
+# Subtest: Upload: PNG pequeno -> 200 com photoUrl; sem arquivo -> 422
+ok 9 - Upload: PNG pequeno -> 200 com photoUrl; sem arquivo -> 422
+  ---
+  duration_ms: 28.2634
+  type: 'test'
+  ...
+# Subtest: Upload: mimetype proibido -> 422 mesmo com extensão .jpg (filtro por conteúdo declarado)
+ok 10 - Upload: mimetype proibido -> 422 mesmo com extensão .jpg (filtro por conteúdo declarado)
+  ---
+  duration_ms: 9.2794
+  type: 'test'
+  ...
+# Subtest: setup: register dos dois papéis funciona (201 ou 409 se já existem)
+ok 11 - setup: register dos dois papéis funciona (201 ou 409 se já existem)
+  ---
+  duration_ms: 348.7849
+  type: 'test'
+  ...
+# Subtest: ATAQUE 1 — sem token: POST encounter -> 401
+ok 12 - ATAQUE 1 — sem token: POST encounter -> 401
+  ---
+  duration_ms: 8.1212
+  type: 'test'
+  ...
+# Subtest: ATAQUE 2 — token ADULTERADO: assinatura invalida -> 401
+ok 13 - ATAQUE 2 — token ADULTERADO: assinatura invalida -> 401
+  ---
+  duration_ms: 116.433
+  type: 'test'
+  ...
+# Subtest: ATAQUE 3 — papel errado: recepcao tenta prescrever -> 403 (invariante N2)
+ok 14 - ATAQUE 3 — papel errado: recepcao tenta prescrever -> 403 (invariante N2)
+  ---
+  duration_ms: 93.9198
+  type: 'test'
+  ...
+# Subtest: ATAQUE 4 — recepcao consegue o que a matriz permite: criar paciente -> 201
+ok 15 - ATAQUE 4 — recepcao consegue o que a matriz permite: criar paciente -> 201
+  ---
+  duration_ms: 99.8571
+  type: 'test'
+  ...
+# Subtest: ATAQUE 5 — login com senha errada -> 401 SEM revelar qual campo errou
+ok 16 - ATAQUE 5 — login com senha errada -> 401 SEM revelar qual campo errou
+  ---
+  duration_ms: 85.6589
+  type: 'test'
+  ...
+# Subtest: ATAQUE 6 — regra de domínio: profissional B não prescreve no atendimento do profissional A
+ok 17 - ATAQUE 6 — regra de domínio: profissional B não prescreve no atendimento do profissional A
+  ---
+  duration_ms: 283.9342
+  type: 'test'
+  ...
+1..17
+# tests 17
+# suites 0
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2101.4904
+✔ testes verdes
+
+──────────────────────────────────────────────
+▶ 4/4 Segredos no repositório (gitleaks)
+──────────────────────────────────────────────
+⚠ gitleaks não instalado — checagem pulada (instale: https://github.com/gitleaks/gitleaks)
+  Regra da casa: checagem pulada NÃO conta como verde em entrega final.
+
+==============================================
+GATE VERDE ✔ — pronto para PR (cole ESTA saída como evidência)
